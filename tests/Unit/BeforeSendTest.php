@@ -32,7 +32,6 @@ class BeforeSendTest extends TestCase
     {
         $trace = new AbrovaTrace($config);
         $method = new \ReflectionMethod($trace, 'applyBeforeSend');
-        $method->setAccessible(true);
         return $method->invoke($trace, $error);
     }
 

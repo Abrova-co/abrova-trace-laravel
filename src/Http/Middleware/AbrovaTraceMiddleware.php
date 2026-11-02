@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use AbrovaTrace\Laravel\Models\Breadcrumb;
 use AbrovaTrace\Laravel\Performance\PerformanceSpan;
 use AbrovaTrace\Laravel\AbrovaTrace;
+use AbrovaTrace\Laravel\Tracing\Tracer;
 use Symfony\Component\HttpFoundation\Response;
 
 class AbrovaTraceMiddleware
@@ -27,6 +28,7 @@ class AbrovaTraceMiddleware
         $t0 = microtime(true);
 
         $this->sdk->setRequestContext(self::describeRequest($request));
+        $routeSpan = $this->startTransaction($request, $t0);
 
         $this->sdk->addBreadcrumb(
             Breadcrumb::http($request->method(), $request->path())
@@ -49,6 +51,10 @@ class AbrovaTraceMiddleware
         try {
             $response = $next($request);
         } catch (\Throwable $e) {
+            if ($routeSpan) {
+                $routeSpan->status = 'internal_error';
+                app(Tracer::class)->finishChild($routeSpan);
+            }
             $ms = (microtime(true) - $t0) * 1000;
             $this->sdk->addBreadcrumb(
                 Breadcrumb::http($request->method(), $request->path(), 500, $ms)
@@ -66,6 +72,11 @@ class AbrovaTraceMiddleware
         }
 
         $ms = (microtime(true) - $t0) * 1000;
+        if ($routeSpan) {
+            // Laravel turns an exception into a 500 response before it reaches here.
+            $routeSpan->status = Tracer::statusFor($response->getStatusCode());
+            app(Tracer::class)->finishChild($routeSpan);
+        }
 
         $this->sdk->addBreadcrumb(
             Breadcrumb::http(
@@ -76,7 +87,8 @@ class AbrovaTraceMiddleware
             )
         );
 
-        if (config('abrovatrace.performance.enabled', true)) {
+        // With tracing on, the transaction replaces this one-span-per-request timing.
+        if (! self::tracingOn() && config('abrovatrace.performance.enabled', true)) {
             $this->sdk->reportPerformanceSpan(
                 PerformanceSpan::fromHttpRequest([
                     'method' => $request->method(),
@@ -89,6 +101,58 @@ class AbrovaTraceMiddleware
         }
 
         return $response;
+    }
+
+    /** After the response is sent: the user never waits for the transaction to be delivered. */
+    public function terminate(Request $request, Response $response): void
+    {
+        if (! self::tracingOn()) {
+            return;
+        }
+        try {
+            $payload = app(Tracer::class)->finish($response->getStatusCode());
+            if ($payload !== null) {
+                $this->sdk->sendTransaction($payload);
+            }
+        } catch (\Throwable) {
+        }
+    }
+
+    private static function tracingOn(): bool
+    {
+        return (float) config('abrovatrace.traces_sample_rate', 0) > 0;
+    }
+
+    /**
+     * Starts the request's transaction when this request is sampled, and returns
+     * the span of the app's own code (route middleware and controller).
+     * The transaction starts when PHP received the request, so the time before
+     * this middleware (booting, global middleware) shows as its own span.
+     */
+    private function startTransaction(Request $request, float $now): ?\AbrovaTrace\Laravel\Tracing\Span
+    {
+        if (! self::tracingOn()) {
+            return null;
+        }
+        try {
+            $tracer = app(Tracer::class);
+            $received = (float) $request->server('REQUEST_TIME_FLOAT', 0);
+            $start = $received > 0 && $now - $received < 60 ? $received : $now;
+            if (! $tracer->start($request->header('traceparent'), $start)) {
+                return null;
+            }
+            $route = $request->route();
+            $uri = $route instanceof \Illuminate\Routing\Route ? '/' . ltrim($route->uri(), '/') : '/' . ltrim($request->path(), '/');
+            $tracer->name($request->method() . ' ' . $uri, $route instanceof \Illuminate\Routing\Route ? 'route' : 'url');
+            $tracer->setData('http.request.method', $request->method());
+            if ($now - $start > 0.0005) {
+                $tracer->addFinished('middleware.handle', 'Boot and global middleware', $start, $now);
+            }
+            $action = $route instanceof \Illuminate\Routing\Route ? $route->getActionName() : null;
+            return $tracer->startChild('http.route', $action, $now);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     /**

@@ -8,6 +8,8 @@ use Illuminate\Support\ServiceProvider;
 use AbrovaTrace\Laravel\Config\AbrovaTraceConfig;
 use AbrovaTrace\Laravel\Http\Middleware\AbrovaTraceMiddleware;
 use AbrovaTrace\Laravel\Listeners\QueryListener;
+use AbrovaTrace\Laravel\Tracing\Tracer;
+use AbrovaTrace\Laravel\Tracing\TracingListeners;
 
 class AbrovaTraceServiceProvider extends ServiceProvider
 {
@@ -16,11 +18,20 @@ class AbrovaTraceServiceProvider extends ServiceProvider
         $this->mergeConfigFrom(__DIR__ . '/../config/abrovatrace.php', 'abrovatrace');
 
         $this->app->singleton(AbrovaTrace::class, function ($app) {
-            $cfg = new AbrovaTraceConfig($app['config']->get('abrovatrace', []));
-            return new AbrovaTrace($cfg);
+            $settings = (array) $app['config']->get('abrovatrace', []);
+            try {
+                return new AbrovaTrace(new AbrovaTraceConfig($settings));
+            } catch (\InvalidArgumentException $e) {
+                // A wrong key must never break the app it watches: tracking turns itself off and says why.
+                error_log('[AbrovaTrace] Turned off: ' . $e->getMessage());
+                return new AbrovaTrace(new AbrovaTraceConfig(['enabled' => false] + $settings));
+            }
         });
 
         $this->app->alias(AbrovaTrace::class, 'abrovatrace');
+
+        // One per request: Octane gets a fresh tracer every time.
+        $this->app->scoped(Tracer::class, fn ($app) => new Tracer($app['config']->get('abrovatrace', [])));
     }
 
     public function boot(): void
@@ -42,9 +53,19 @@ class AbrovaTraceServiceProvider extends ServiceProvider
         }
 
         if ($cfg->get('abrovatrace.middleware.enabled', true)) {
-            $router = $this->app['router'];
-            $router->pushMiddlewareToGroup('web', AbrovaTraceMiddleware::class);
-            $router->pushMiddlewareToGroup('api', AbrovaTraceMiddleware::class);
+            // Through the HTTP kernel when it can: the kernel copies its own groups onto the router and would
+            // drop a middleware added only to the router.
+            $kernel = $this->app->make(\Illuminate\Contracts\Http\Kernel::class);
+            foreach (['web', 'api'] as $group) {
+                if (method_exists($kernel, 'appendMiddlewareToGroup')) {
+                    try {
+                        $kernel->appendMiddlewareToGroup($group, AbrovaTraceMiddleware::class);
+                        continue;
+                    } catch (\Throwable) {
+                    }
+                }
+                $this->app['router']->pushMiddlewareToGroup($group, AbrovaTraceMiddleware::class);
+            }
         }
 
         if ($cfg->get('abrovatrace.exception_handler.enabled', true)) {
@@ -55,6 +76,11 @@ class AbrovaTraceServiceProvider extends ServiceProvider
             Event::listen(QueryExecuted::class, QueryListener::class);
         }
 
+        if ((float) $cfg->get('abrovatrace.traces_sample_rate', 0) > 0) {
+            TracingListeners::register($this->app, (array) $cfg->get('abrovatrace.tracing', []));
+            $this->propagateTraces((array) ($cfg->get('abrovatrace.trace_propagation_targets') ?? ['.*']));
+        }
+
         register_shutdown_function(function () {
             try {
                 if ($this->app->resolved(AbrovaTrace::class)) {
@@ -62,6 +88,29 @@ class AbrovaTraceServiceProvider extends ServiceProvider
                 }
             } catch (\Throwable) {
             }
+        });
+    }
+
+    /** Outbound requests made with Laravel's HTTP client carry `traceparent`, for the hosts allowed. */
+    private function propagateTraces(array $targets): void
+    {
+        $factory = \Illuminate\Http\Client\Factory::class;
+        if ($targets === [] || ! method_exists($factory, 'globalRequestMiddleware')) {
+            return;
+        }
+        $this->app->make($factory)->globalRequestMiddleware(function ($request) use ($targets) {
+            try {
+                $tracer = $this->app->make(Tracer::class);
+                $header = $tracer->isActive() ? $tracer->traceparent() : null;
+                $url = (string) $request->getUri();
+                foreach ($targets as $target) {
+                    if ($header !== null && @preg_match('~' . str_replace('~', '\\~', $target) . '~', $url) === 1) {
+                        return $request->withHeader('traceparent', $header);
+                    }
+                }
+            } catch (\Throwable) {
+            }
+            return $request;
         });
     }
 

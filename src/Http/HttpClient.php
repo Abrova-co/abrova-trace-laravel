@@ -74,6 +74,11 @@ class HttpClient
         return $this->doPost('/api/performance/spans/batch', ['spans' => $spans])['success'];
     }
 
+    public function sendTransactions(array $transactions): bool
+    {
+        return $this->doPost('/api/performance/transactions', ['transactions' => $transactions])['success'];
+    }
+
     private function doPost(string $uri, array $body): array
     {
         try {

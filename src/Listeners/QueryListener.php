@@ -24,7 +24,9 @@ class QueryListener
 
         $threshold = config('abrovatrace.performance.slow_query_threshold_ms', 500);
 
-        if ($event->time >= $threshold && config('abrovatrace.performance.enabled', true)) {
+        // With tracing on, queries are spans of the request's transaction instead.
+        $tracing = (float) config('abrovatrace.traces_sample_rate', 0) > 0;
+        if (! $tracing && $event->time >= $threshold && config('abrovatrace.performance.enabled', true)) {
             $this->sdk->reportPerformanceSpan(
                 PerformanceSpan::forDbQuery([
                     'queryType' => $this->parseQueryType($event->sql),

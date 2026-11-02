@@ -42,7 +42,6 @@ class CaptureMessageTest extends TestCase
         };
 
         $prop = new \ReflectionProperty($trace, 'http');
-        $prop->setAccessible(true);
         $prop->setValue($trace, new HttpClient($config, $handler));
 
         return $trace;

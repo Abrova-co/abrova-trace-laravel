@@ -250,6 +250,21 @@ class AbrovaTrace
         }
     }
 
+    /** Sends one finished transaction (Tracing\Tracer::finish). After the response, so users never wait for it. */
+    public function sendTransaction(array $transaction): void
+    {
+        if (! $this->ready || ! $this->http) {
+            return;
+        }
+        $transaction += [
+            'environment' => $this->config->environment,
+            'release' => $this->config->release,
+            'platform' => AbrovaTraceConfig::PLATFORM,
+            'sdk' => ['name' => 'abrova-trace-laravel', 'version' => AbrovaTraceConfig::SDK_VERSION],
+        ];
+        $this->http->sendTransactions([$transaction]);
+    }
+
     public function trackOperation(string $operation, callable $fn, array $options = []): mixed
     {
         if (! $this->ready || ! $this->apm) {

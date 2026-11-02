@@ -54,6 +54,29 @@ return [
         'batch_size' => 50,
     ],
 
+    // API tracing, the Sentry way: a share of requests is sent as a transaction with its spans
+    // (queries, Redis, cache, outbound HTTP), shown as a timeline, with N+1 queries found for you.
+    // 0.1 = one request in ten. 0 turns tracing off (then each request is timed as one span, as before).
+    'traces_sample_rate' => (float) env('ABROVATRACE_TRACES_SAMPLE_RATE', 0.1),
+
+    'tracing' => [
+        // Every database query, with the query text (values are never sent, only `?`).
+        'sql_queries' => env('ABROVATRACE_TRACE_SQL_QUERIES', true),
+        // The file and line in your code a query came from: for slow queries and repeated ones.
+        'sql_origin' => env('ABROVATRACE_TRACE_SQL_ORIGIN', true),
+        'sql_origin_threshold_ms' => env('ABROVATRACE_TRACE_SQL_ORIGIN_THRESHOLD_MS', 100),
+        // Redis commands (command and key, never values).
+        'redis_commands' => env('ABROVATRACE_TRACE_REDIS_COMMANDS', false),
+        // Cache reads, writes and deletes, with hit or miss.
+        'cache' => env('ABROVATRACE_TRACE_CACHE', true),
+        // Outbound requests made with Laravel's HTTP client.
+        'http_client_requests' => env('ABROVATRACE_TRACE_HTTP_CLIENT_REQUESTS', true),
+    ],
+
+    // Hosts that receive the `traceparent` header on outbound requests, so their trace continues this one.
+    // null = every host. [] = none. Strings are matched against the full URL as regular expressions.
+    'trace_propagation_targets' => null,
+
     // Performance / APM config
     'performance' => [
         'enabled' => env('ABROVATRACE_PERFORMANCE_ENABLED', true),

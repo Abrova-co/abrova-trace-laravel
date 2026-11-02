@@ -80,7 +80,6 @@ class ExceptionReportingTest extends TestCase
 
         foreach (['http' => $http, 'logger' => new LogService($trace->getConfig(), $http)] as $name => $value) {
             $prop = new \ReflectionProperty($trace, $name);
-            $prop->setAccessible(true);
             $prop->setValue($trace, $value);
         }
 
@@ -255,7 +254,6 @@ class ExceptionReportingTest extends TestCase
         $handler = $this->app->make(ExceptionHandler::class);
 
         $prop = new \ReflectionProperty(\Illuminate\Foundation\Exceptions\Handler::class, 'reportCallbacks');
-        $prop->setAccessible(true);
         $callbacks = $prop->getValue($handler);
 
         $this->assertNotEmpty($callbacks);
@@ -297,7 +295,6 @@ class ExceptionReportingTest extends TestCase
         $http = new HttpClient($trace->getConfig(), $failing);
         foreach (['http' => $http, 'logger' => new LogService($trace->getConfig(), $http)] as $name => $value) {
             $prop = new \ReflectionProperty($trace, $name);
-            $prop->setAccessible(true);
             $prop->setValue($trace, $value);
         }
 

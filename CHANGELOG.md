@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 - 2026-11-02
+
+- API tracing: a share of requests (`traces_sample_rate`, 0.1 by default) is sent as a transaction with its spans: middleware, controller, every database query (text only, never values), cache calls, Redis commands (off by default) and outbound HTTP requests. The Console shows each route's slowest requests, one request as a timeline, and N+1 queries.
+- Slow and repeated queries carry the file and line in your code they came from (`tracing.sql_origin`).
+- Outbound requests carry the standard `traceparent` header; an incoming `traceparent` continues its trace.
+- The transaction is sent after the response, so users never wait for it.
+- Laravel 13 and Guzzle 8 are supported. Tested on PHP 8.1, 8.2, 8.3, 8.4 and 8.5.
+- A wrong key in the settings turns tracking off and writes why to the PHP error log, instead of failing every request of the app.
+- With tracing on, a request is no longer also timed as a separate span. Set `ABROVATRACE_TRACES_SAMPLE_RATE=0` to keep the earlier one-span-per-request timing.
+
 ## 0.2.4 - 2026-10-06
 
 - A report that is sent again is counted once: every error carries an `event_id` that stays the same on each attempt.

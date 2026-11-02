@@ -97,7 +97,6 @@ class RequestContextTest extends TestCase
         $trace->setRequestContext(['method' => 'GET', 'path' => '/users/42']);
 
         $method = new \ReflectionMethod($trace, 'requestContextFor');
-        $method->setAccessible(true);
 
         $this->assertSame(503, $method->invoke($trace, new HttpException(503))['status_code']);
         $this->assertArrayNotHasKey('status_code', $method->invoke($trace, new \RuntimeException('x')));
@@ -111,7 +110,6 @@ class RequestContextTest extends TestCase
             'enabled' => false,
         ]));
         $method = new \ReflectionMethod($trace, 'requestContextFor');
-        $method->setAccessible(true);
 
         $this->assertNull($method->invoke($trace, new HttpException(500)));
     }
