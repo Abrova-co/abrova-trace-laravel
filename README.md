@@ -47,7 +47,8 @@ php artisan vendor:publish --tag=abrovatrace-config
 - Unhandled exceptions, through Laravel's exception handler
 - Every request in the `web` and `api` middleware groups: method, path, route, status and duration
 - The signed-in user (id, email, name)
-- Database queries as breadcrumbs, and queries slower than 500 ms as performance data
+- Database queries as breadcrumbs
+- API tracing: a share of requests (`traces_sample_rate`, 0.1 by default) is sent as a transaction with its middleware, controller, queries (text only, never values), cache calls and outbound HTTP requests. The Console shows each route's slowest requests, one request as a timeline, and N+1 queries. With `traces_sample_rate` 0, each request is sent as one performance span, and queries slower than 500 ms as performance data, as before 0.3.0
 
 ## Usage
 
@@ -129,6 +130,13 @@ Keys of `config/abrovatrace.php`:
 | `timeout` | `ABROVATRACE_TIMEOUT` | `5` | Request timeout in seconds (1 to 30) |
 | `debug` | `ABROVATRACE_DEBUG` | `false` | Write SDK debug lines to the PHP error log |
 | `logging.source_id` | `ABROVATRACE_LOG_SOURCE_ID` | `null` | Id of this log source, for example `my-laravel-api` |
+| `traces_sample_rate` | `ABROVATRACE_TRACES_SAMPLE_RATE` | `0.1` | Share of requests sent as transactions, from 0.0 to 1.0; `0` turns API tracing off |
+| `tracing.sql_queries` | `ABROVATRACE_TRACE_SQL_QUERIES` | `true` | Time every database query (values are never sent) |
+| `tracing.sql_origin` | `ABROVATRACE_TRACE_SQL_ORIGIN` | `true` | Add the file and line a slow or repeated query came from |
+| `tracing.sql_origin_threshold_ms` | `ABROVATRACE_TRACE_SQL_ORIGIN_THRESHOLD_MS` | `100` | Queries at or above this duration get their origin |
+| `tracing.redis_commands` | `ABROVATRACE_TRACE_REDIS_COMMANDS` | `false` | Time Redis commands (command and key, never values) |
+| `tracing.cache` | `ABROVATRACE_TRACE_CACHE` | `true` | Time cache reads, writes and deletes |
+| `tracing.http_client_requests` | `ABROVATRACE_TRACE_HTTP_CLIENT_REQUESTS` | `true` | Time outbound requests made with Laravel's HTTP client |
 | `performance.enabled` | `ABROVATRACE_PERFORMANCE_ENABLED` | `true` | Send performance data |
 | `performance.slow_query_threshold_ms` | | `500` | Queries at or above this duration are reported |
 | `middleware.enabled` | | `true` | Add the request middleware to `web` and `api` |
