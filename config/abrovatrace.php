@@ -13,8 +13,8 @@ return [
     // Environment name (defaults to APP_ENV)
     'environment' => env('ABROVATRACE_ENVIRONMENT', env('APP_ENV', 'production')),
 
-    // Release/version of your app
-    'release' => env('ABROVATRACE_RELEASE', '0.1.0'),
+    // Release/version of your app. Not set: errors carry no release.
+    'release' => env('ABROVATRACE_RELEASE', ''),
 
     // Error capture sample rate (0.0 to 1.0)
     'sample_rate' => env('ABROVATRACE_SAMPLE_RATE', 1.0),

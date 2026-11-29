@@ -75,7 +75,7 @@ class AbrovaTraceConfigTest extends TestCase
         ]);
 
         $this->assertEquals('production', $config->environment);
-        $this->assertEquals('0.1.0', $config->release);
+        $this->assertSame('', $config->release);
         $this->assertEquals(5, $config->timeout);
         $this->assertEquals(50, $config->maxBreadcrumbs);
         $this->assertEquals(1.0, $config->sampleRate);
@@ -156,7 +156,7 @@ class AbrovaTraceConfigTest extends TestCase
 
     public function test_sdk_version_and_platform_constants(): void
     {
-        $this->assertEquals('0.3.0', AbrovaTraceConfig::SDK_VERSION);
+        $this->assertEquals('0.3.1', AbrovaTraceConfig::SDK_VERSION);
         $this->assertEquals('laravel', AbrovaTraceConfig::PLATFORM);
     }
 }

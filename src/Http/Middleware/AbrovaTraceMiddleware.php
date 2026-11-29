@@ -103,18 +103,20 @@ class AbrovaTraceMiddleware
         return $response;
     }
 
-    /** After the response is sent: the user never waits for the transaction to be delivered. */
+    /**
+     * After the response is sent: the user never waits for the transaction to be delivered, and nothing of this
+     * request stays for the next one the same process serves.
+     */
     public function terminate(Request $request, Response $response): void
     {
-        if (! self::tracingOn()) {
-            return;
-        }
         try {
-            $payload = app(Tracer::class)->finish($response->getStatusCode());
+            $payload = self::tracingOn() ? app(Tracer::class)->finish($response->getStatusCode()) : null;
             if ($payload !== null) {
                 $this->sdk->sendTransaction($payload);
             }
         } catch (\Throwable) {
+        } finally {
+            $this->sdk->resetContext();
         }
     }
 

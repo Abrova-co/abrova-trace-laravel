@@ -3,6 +3,7 @@
 namespace AbrovaTrace\Laravel;
 
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use AbrovaTrace\Laravel\Config\AbrovaTraceConfig;
@@ -75,6 +76,13 @@ class AbrovaTraceServiceProvider extends ServiceProvider
         if ($cfg->get('abrovatrace.performance.track_db_queries', true)) {
             Event::listen(QueryExecuted::class, QueryListener::class);
         }
+
+        // A worker starts each job clean. A job run inside a request (sync) keeps the request's context.
+        Event::listen(JobProcessing::class, function (JobProcessing $event): void {
+            if ($event->connectionName !== 'sync' && $this->app->resolved(AbrovaTrace::class)) {
+                $this->app->make(AbrovaTrace::class)->resetContext();
+            }
+        });
 
         if ((float) $cfg->get('abrovatrace.traces_sample_rate', 0) > 0) {
             TracingListeners::register($this->app, (array) $cfg->get('abrovatrace.tracing', []));

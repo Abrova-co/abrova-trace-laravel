@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1 - 2026-11-30
+
+- One process serving many requests (Octane) or jobs (`queue:work`) no longer keeps the user, the request context and the
+  breadcrumbs of the one before.
+- No release is sent when none is set (it was always `0.1.0`).
+
 ## 0.3.0 - 2026-11-02
 
 - API tracing: a share of requests (`traces_sample_rate`, 0.1 by default) is sent as a transaction with its spans: middleware, controller, every database query (text only, never values), cache calls, Redis commands (off by default) and outbound HTTP requests. The Console shows each route's slowest requests, one request as a timeline, and N+1 queries.

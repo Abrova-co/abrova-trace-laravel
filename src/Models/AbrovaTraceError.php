@@ -28,7 +28,7 @@ class AbrovaTraceError
         $instance->message = mb_substr($e->getMessage() ?: get_class($e), 0, 1000);
         $instance->stackTrace = $e->getTraceAsString();
         $instance->environment = $opts['environment'] ?? 'production';
-        $instance->release = $opts['release'] ?? '0.1.0';
+        $instance->release = $opts['release'] ?? '';
         $instance->timestamp = self::now();
         $instance->extra = $opts['extra'] ?? [];
         $instance->userAgent = self::buildUserAgent();
@@ -43,7 +43,7 @@ class AbrovaTraceError
         $instance->message = mb_substr($msg, 0, 1000);
         $instance->stackTrace = (new \Exception())->getTraceAsString();
         $instance->environment = $opts['environment'] ?? 'production';
-        $instance->release = $opts['release'] ?? '0.1.0';
+        $instance->release = $opts['release'] ?? '';
         $instance->timestamp = self::now();
         $instance->extra = $opts['extra'] ?? [];
         $instance->userAgent = self::buildUserAgent();
@@ -113,7 +113,7 @@ class AbrovaTraceError
             'stack_trace' => $this->stackTrace,
             'platform' => $this->platform,
             'environment' => $this->environment,
-            'release_version' => $this->release,
+            'release_version' => $this->release !== '' ? $this->release : null,
             'timestamp' => $this->timestamp,
             'breadcrumbs' => $crumbs,
             'extra' => ! empty($data) ? $data : null,

@@ -125,7 +125,7 @@ Keys of `config/abrovatrace.php`:
 | `server_secret` | `ABROVATRACE_SERVER_SECRET` | empty | Server secret (`ab_srv_...`) |
 | `enabled` | `ABROVATRACE_ENABLED` | `true` | Set to `false` to send nothing |
 | `environment` | `ABROVATRACE_ENVIRONMENT` | `APP_ENV` | Environment name |
-| `release` | `ABROVATRACE_RELEASE` | `0.1.0` | Your app version |
+| `release` | `ABROVATRACE_RELEASE` | none | Your app version |
 | `sample_rate` | `ABROVATRACE_SAMPLE_RATE` | `1.0` | Share of errors and messages to send, from 0.0 to 1.0 |
 | `timeout` | `ABROVATRACE_TIMEOUT` | `5` | Request timeout in seconds (1 to 30) |
 | `debug` | `ABROVATRACE_DEBUG` | `false` | Write SDK debug lines to the PHP error log |

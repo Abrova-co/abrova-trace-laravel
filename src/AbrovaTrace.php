@@ -176,6 +176,17 @@ class AbrovaTrace
         $this->reqCtx = $context;
     }
 
+    /**
+     * Forgets the user, the request context and the breadcrumbs. Called after each request and before each queued job,
+     * so one process serving many (Octane, queue:work) never reports one's data with another's error.
+     */
+    public function resetContext(): void
+    {
+        $this->reqCtx = null;
+        $this->usrCtx = null;
+        $this->breadcrumbs?->clear();
+    }
+
     public function withScope(callable $callback): mixed
     {
         $prevReq = $this->reqCtx;

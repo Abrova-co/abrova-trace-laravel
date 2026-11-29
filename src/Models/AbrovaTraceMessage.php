@@ -40,7 +40,7 @@ class AbrovaTraceMessage
         $instance->message = mb_substr($msg, 0, self::MAX_LENGTH);
         $instance->level = self::normalizeLevel($opts['level'] ?? null);
         $instance->environment = $opts['environment'] ?? 'production';
-        $instance->release = $opts['release'] ?? '0.1.0';
+        $instance->release = $opts['release'] ?? '';
         $instance->timestamp = self::now();
         $instance->userId = isset($opts['user_id']) && $opts['user_id'] !== ''
             ? (string) $opts['user_id']
@@ -106,7 +106,7 @@ class AbrovaTraceMessage
             'level' => in_array($this->level, self::LEVELS, true) ? $this->level : 'info',
             'platform' => $this->platform,
             'environment' => $this->environment,
-            'release' => $this->release,
+            'release' => $this->release !== '' ? $this->release : null,
             'timestamp' => $this->timestamp,
             'user_id' => $this->userId,
             'extra' => ! empty($extra) ? $extra : null,

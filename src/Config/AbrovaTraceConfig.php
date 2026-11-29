@@ -6,7 +6,7 @@ use InvalidArgumentException;
 
 class AbrovaTraceConfig
 {
-    const SDK_VERSION = '0.3.0';
+    const SDK_VERSION = '0.3.1';
     const PLATFORM = 'laravel';
 
     public readonly string $apiKey;
@@ -43,7 +43,7 @@ class AbrovaTraceConfig
         $this->serverSecret = $config['server_secret'] ?? '';
         $this->apiUrl = rtrim($config['api_url'] ?? 'https://trace.abrova.ir', '/');
         $this->environment = $config['environment'] ?? 'production';
-        $this->release = $config['release'] ?? '0.1.0';
+        $this->release = (string) ($config['release'] ?? '');
         $this->enabled = (bool) ($config['enabled'] ?? true);
         $this->debug = (bool) ($config['debug'] ?? false);
         $this->timeout = max(1, min(30, (int) ($config['timeout'] ?? 5)));
