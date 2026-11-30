@@ -126,6 +126,7 @@ class ExceptionReportingTest extends TestCase
 
         $this->throughMiddleware($e);
         $this->app->make(ExceptionHandler::class)->report($e);
+        $this->app->make(AbrovaTrace::class)->flush(); // as terminate() does, after the response
 
         $errors = $this->sentTo('/api/errors');
         $this->assertCount(1, $errors);
@@ -139,6 +140,7 @@ class ExceptionReportingTest extends TestCase
 
         $this->throughMiddleware($e);
         $this->app->make(ExceptionHandler::class)->report($e);
+        $this->app->make(AbrovaTrace::class)->flush(); // as terminate() does, after the response
 
         $extra = $this->sentTo('/api/errors')[0]['extra'];
         $this->assertSame('GET', $extra['request']['method']);

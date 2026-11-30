@@ -27,6 +27,7 @@ class AbrovaTraceMiddleware
 
         $t0 = microtime(true);
 
+        $this->sdk->holdSends();
         $this->sdk->setRequestContext(self::describeRequest($request));
         $routeSpan = $this->startTransaction($request, $t0);
 
@@ -116,6 +117,7 @@ class AbrovaTraceMiddleware
             }
         } catch (\Throwable) {
         } finally {
+            $this->sdk->flush();
             $this->sdk->resetContext();
         }
     }

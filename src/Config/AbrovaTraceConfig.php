@@ -6,7 +6,7 @@ use InvalidArgumentException;
 
 class AbrovaTraceConfig
 {
-    const SDK_VERSION = '0.3.1';
+    const SDK_VERSION = '0.3.2';
     const PLATFORM = 'laravel';
 
     public readonly string $apiKey;

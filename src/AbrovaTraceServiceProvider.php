@@ -4,6 +4,7 @@ namespace AbrovaTrace\Laravel;
 
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Events\Looping;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use AbrovaTrace\Laravel\Config\AbrovaTraceConfig;
@@ -80,7 +81,15 @@ class AbrovaTraceServiceProvider extends ServiceProvider
         // A worker starts each job clean. A job run inside a request (sync) keeps the request's context.
         Event::listen(JobProcessing::class, function (JobProcessing $event): void {
             if ($event->connectionName !== 'sync' && $this->app->resolved(AbrovaTrace::class)) {
-                $this->app->make(AbrovaTrace::class)->resetContext();
+                $trace = $this->app->make(AbrovaTrace::class);
+                $trace->flush();
+                $trace->resetContext();
+            }
+        });
+        // Between two jobs the worker sends the logs and spans the last one left.
+        Event::listen(Looping::class, function (): void {
+            if ($this->app->resolved(AbrovaTrace::class)) {
+                $this->app->make(AbrovaTrace::class)->flush();
             }
         });
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.2 - 2026-11-30
+
+- A request never waits for Abrova Trace: what it reports is sent after the response. When Abrova Trace does not answer, one quick second try, then nothing is sent for 30 seconds.
+- A queue worker sends the logs and spans of a job when the job is done.
+
 ## 0.3.1 - 2026-11-30
 
 - One process serving many requests (Octane) or jobs (`queue:work`) no longer keeps the user, the request context and the

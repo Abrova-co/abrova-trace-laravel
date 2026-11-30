@@ -187,6 +187,12 @@ class AbrovaTrace
         $this->breadcrumbs?->clear();
     }
 
+    /** Keeps everything on this side until flush(): called when a web request starts, so its user never waits for a send. */
+    public function holdSends(): void
+    {
+        $this->http?->hold();
+    }
+
     public function withScope(callable $callback): mixed
     {
         $prevReq = $this->reqCtx;
@@ -297,6 +303,8 @@ class AbrovaTrace
         } catch (\Throwable $e) {
             $this->debugLog('Error flushing performance spans: ' . $e->getMessage());
         }
+
+        $this->http?->release();
     }
 
     public function isEnabled(): bool

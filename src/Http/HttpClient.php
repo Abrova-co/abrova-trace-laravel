@@ -16,6 +16,16 @@ class HttpClient
     private Client $guzzle;
     private AbrovaTraceConfig $config;
     private const RETRY_LIMIT = 3;
+    /** While someone waits for this process (a web request): one quick second try, then no sends for a while. */
+    private const WEB_RETRY_DELAY_MS = 200;
+    private const REST_SECONDS = 30;
+    private const MAX_HELD = 500;
+
+    private bool $web;
+    private bool $holding = false;
+    private float $restUntil = 0.0;
+    /** @var list<array{0: string, 1: array}> */
+    private array $held = [];
 
     /**
      * @param callable|null $handler Guzzle handler to send requests with;
@@ -24,6 +34,7 @@ class HttpClient
     public function __construct(AbrovaTraceConfig $config, ?callable $handler = null)
     {
         $this->config = $config;
+        $this->web = PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg';
 
         $stack = HandlerStack::create($handler);
         $stack->push(Middleware::retry(
@@ -43,6 +54,24 @@ class HttpClient
                 'User-Agent' => $config->getUserAgent(),
             ],
         ]);
+    }
+
+    /** From here until release() nothing is sent: what would be is kept. For the time a user waits for a response. */
+    public function hold(): void
+    {
+        $this->web = true;
+        $this->holding = true;
+    }
+
+    /** Sends what was kept, and sends directly again. */
+    public function release(): void
+    {
+        $this->holding = false;
+        $held = $this->held;
+        $this->held = [];
+        foreach ($held as [$uri, $body]) {
+            $this->doPost($uri, $body);
+        }
     }
 
     public function sendError(array $payload): array
@@ -81,6 +110,15 @@ class HttpClient
 
     private function doPost(string $uri, array $body): array
     {
+        if ($this->holding && count($this->held) < self::MAX_HELD) {
+            $this->held[] = [$uri, $body];
+
+            return ['success' => true, 'statusCode' => 0];
+        }
+        if (microtime(true) < $this->restUntil) {
+            return ['success' => false, 'error' => 'Abrova Trace did not answer a moment ago'];
+        }
+
         try {
             $response = $this->guzzle->post($uri, ['json' => $body]);
             $code = $response->getStatusCode();
@@ -88,15 +126,26 @@ class HttpClient
 
             return ['success' => $ok, 'statusCode' => $code];
         } catch (RequestException $e) {
+            $this->restAfter($e);
             if ($this->config->debug) {
                 error_log('[AbrovaTrace] HTTP error: ' . $e->getMessage());
             }
             return ['success' => false, 'error' => $e->getMessage()];
         } catch (\Throwable $e) {
+            $this->restAfter($e);
             if ($this->config->debug) {
                 error_log('[AbrovaTrace] Unexpected error: ' . $e->getMessage());
             }
             return ['success' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    /** In a web process: after a failure of the server or the connection, no sends for a while. */
+    private function restAfter(\Throwable $e): void
+    {
+        $status = $e instanceof RequestException && $e->getResponse() ? $e->getResponse()->getStatusCode() : 0;
+        if ($this->web && ($status === 0 || $status >= 500)) {
+            $this->restUntil = microtime(true) + self::REST_SECONDS;
         }
     }
 
@@ -108,11 +157,11 @@ class HttpClient
             ?ResponseInterface $res = null,
             ?\Throwable $err = null
         ): bool {
-            if ($attempt >= self::RETRY_LIMIT) {
+            if ($attempt >= ($this->web ? 1 : self::RETRY_LIMIT)) {
                 return false;
             }
             if ($err instanceof ConnectException) {
-                return true;
+                return ! $this->web;
             }
             if ($res && $res->getStatusCode() >= 500) {
                 return true;
@@ -123,6 +172,6 @@ class HttpClient
 
     private function buildRetryDelay(): callable
     {
-        return fn (int $attempt): int => 1000 * $attempt;
+        return fn (int $attempt): int => $this->web ? self::WEB_RETRY_DELAY_MS : 1000 * $attempt;
     }
 }
