@@ -51,6 +51,10 @@ class AbrovaTrace
      * reported once: when it is captured again (by the request middleware and
      * then by Laravel's exception handler, or by hand before a rethrow), the
      * later calls do nothing. Two separate exceptions are always two events.
+     *
+     * Options: `extra` (array) and `level` ('error', the default, or
+     * 'warning'; 'warn' becomes 'warning'). A warning shows under the
+     * Console's Warnings instead of Errors.
      */
     public function captureException(\Throwable $exception, array $options = []): void
     {
@@ -74,6 +78,7 @@ class AbrovaTrace
                 ]),
             ]);
             $err->addLaravelContext();
+            $err->level = AbrovaTraceError::normalizeLevel($options['level'] ?? null);
 
             $err = $this->applyBeforeSend($err);
             if ($err === null) {

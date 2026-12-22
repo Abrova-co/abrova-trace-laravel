@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 - 2026-12-22
+
+- Report a caught exception as a warning: `AbrovaTrace::captureException($e, ['level' => 'warning'])`. It shows under the Console's Warnings instead of Errors. The default stays `error`.
+- Every error report says what it is (error or warning), so the Console sorts it into the right list.
+
 ## 0.3.2 - 2026-11-30
 
 - A request never waits for Abrova Trace: what it reports is sent after the response. When Abrova Trace does not answer, one quick second try, then nothing is sent for 30 seconds.

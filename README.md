@@ -64,6 +64,12 @@ try {
 }
 ```
 
+A caught exception you only want to keep an eye on can be reported as a warning (`level` is `error` by default, or `warning`):
+
+```php
+AbrovaTrace::captureException($e, ['level' => 'warning']);
+```
+
 Capture a message (`level` is `debug`, `info`, `warning` or `error`):
 
 ```php

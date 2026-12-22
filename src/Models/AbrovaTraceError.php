@@ -22,6 +22,40 @@ class AbrovaTraceError
      */
     public ?string $eventId = null;
 
+    /**
+     * The level the app gave this report: null (the default, no level is
+     * sent), 'error' or 'warning'.
+     */
+    public ?string $level = null;
+
+    /**
+     * What this report is: 'crash', 'freeze', 'error' or 'warning'. Null works
+     * it out from the report itself when it is sent ('warning' for a warning,
+     * 'error' otherwise).
+     */
+    public ?string $kind = null;
+
+    /** The kinds a report can have. */
+    public const KINDS = ['crash', 'freeze', 'error', 'warning'];
+
+    /**
+     * Maps a level the app passes onto the ones an error report keeps: 'warn'
+     * and 'warning' become 'warning', 'error' stays 'error'. Anything else is
+     * null: no level, as before.
+     */
+    public static function normalizeLevel(mixed $level): ?string
+    {
+        if (! is_string($level)) {
+            return null;
+        }
+
+        return match (strtolower(trim($level))) {
+            'warning', 'warn' => 'warning',
+            'error' => 'error',
+            default => null,
+        };
+    }
+
     public static function fromThrowable(\Throwable $e, array $opts = []): self
     {
         $instance = new self();
@@ -112,6 +146,8 @@ class AbrovaTraceError
             'message' => $this->message,
             'stack_trace' => $this->stackTrace,
             'platform' => $this->platform,
+            'level' => $this->level,
+            'kind' => $this->resolveKind($data),
             'environment' => $this->environment,
             'release_version' => $this->release !== '' ? $this->release : null,
             'timestamp' => $this->timestamp,
@@ -121,6 +157,34 @@ class AbrovaTraceError
             'url' => $this->url,
             'event_id' => $this->eventId,
         ], fn ($val) => $val !== null);
+    }
+
+    /**
+     * The kind sent with the report. One the app set wins; otherwise it is read
+     * from the marks the report carries, the same way Abrova Trace reads a
+     * report that has no kind.
+     */
+    private function resolveKind(array $extra): string
+    {
+        if ($this->kind !== null && in_array($this->kind, self::KINDS, true)) {
+            return $this->kind;
+        }
+
+        $type = is_string($extra['error_type'] ?? null) ? $extra['error_type'] : '';
+        if ($type === 'anr' || ($extra['exit_reason'] ?? null) === 'anr' || ($extra['crashType'] ?? null) === 'unresponsive') {
+            return 'freeze';
+        }
+        if (in_array($type, ['uncaught_exception', 'uncaughtException', 'async_zone_error', 'isolate_error', 'isolate_error_unexpected_format', 'native_crash'], true)
+            || ($extra['crashType'] ?? null) === 'abnormal_termination'
+            || ($extra['errorBoundary'] ?? null) === true) {
+            return 'crash';
+        }
+
+        $level = is_string($this->level) && $this->level !== ''
+            ? $this->level
+            : (is_string($extra['level'] ?? null) ? $extra['level'] : '');
+
+        return ($level === 'warning' || $level === 'warn') ? 'warning' : 'error';
     }
 
     /** A random UUID (version 4). */
